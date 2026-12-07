@@ -191,7 +191,7 @@ sub fetch_market_quote {
             if ($tx->result->is_success) {
                 my $json = $tx->result->json;
                 my $meta = $json->{chart}{result}[0]{meta};
-                $price = $meta->{regularMarketPrice} // $meta->{chartPreviousClose};
+                $price = $meta->{fulldayPrice} // $meta->{regularMarketPrice} // $meta->{chartPreviousClose};
                 $prev  = $meta->{chartPreviousClose} // $meta->{previousClose} // $price;
             }
         };
@@ -256,7 +256,7 @@ sub fetch_market_indices {
             my $tx = $ua->get("https://query1.finance.yahoo.com/v8/finance/chart/$sym?interval=1m&range=1d");
             if ($tx->result->is_success) {
                 my $meta = $tx->result->json->{chart}{result}[0]{meta};
-                $price = $meta->{regularMarketPrice} // 0.0;
+                $price = $meta->{fulldayPrice} // $meta->{regularMarketPrice} // 0.0;
                 my $prev = $meta->{chartPreviousClose} // $price;
                 $change = $price - $prev;
                 $pct = ($prev && $prev > 0) ? (($change / $prev) * 100) : 0.0;

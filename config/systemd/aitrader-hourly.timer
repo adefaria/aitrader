@@ -1,11 +1,17 @@
 [Unit]
-Description=Run AI Trader price check hourly during US trading hours (Mon-Fri 06:35 & 07:00-13:00 PT)
+Description=Run AI Trader price check hourly during US 23/5 trading hours (Sun 18:00 PT – Fri 17:00 PT, daily break 17:00–18:00 PT)
 
 [Timer]
-# Shortly after 6:30 AM PT (9:30 AM ET) opening bell
+# Sunday overnight open at 6:00 PM PT (9:00 PM ET) and hourly through 11:00 PM PT
+OnCalendar=Sun *-*-* 18:05:00
+OnCalendar=Sun *-*-* 19..23:00:00
+# Mon-Thu hourly during 23/5 trading (skipping 5:00 PM PT / 8:00 PM ET maintenance break)
+OnCalendar=Mon..Thu *-*-* 00..16:00:00
+OnCalendar=Mon..Thu *-*-* 18..23:00:00
+# Friday hourly until 5:00 PM PT (8:00 PM ET) weekend close
+OnCalendar=Fri *-*-* 00..16:00:00
+# Shortly after 6:30 AM PT (9:30 AM ET) core session opening bell
 OnCalendar=Mon..Fri *-*-* 06:35:00
-# Every hour on the hour from 7:00 AM PT through 1:00 PM PT (4:00 PM ET closing bell)
-OnCalendar=Mon..Fri *-*-* 07..13:00:00
 Persistent=true
 
 [Install]

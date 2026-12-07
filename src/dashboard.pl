@@ -1612,7 +1612,7 @@ __DATA__
       </div>
     </div>
     <div class="header-actions">
-      <button id="btnMarketStatus" type="button" class="btn btn-market-status" title="US Stock Market (NYSE/NASDAQ): 9:30 AM – 4:00 PM ET, Mon–Fri" onclick="updateMarketStatus()">
+      <button id="btnMarketStatus" type="button" class="btn btn-market-status" title="US Stock Market (NYSE/NASDAQ 23/5): Sun 9:00 PM – Fri 8:00 PM ET (Break: 8:00–9:00 PM ET)" onclick="updateMarketStatus()">
         <span class="market-dot"></span>
         <span id="marketStatusText">Market Closed</span>
       </button>
@@ -2698,7 +2698,7 @@ __DATA__
       }
     });
 
-    // Market Open / Closed Status (NYSE/NASDAQ Regular Hours: 9:30 AM - 4:00 PM ET, Mon-Fri)
+    // Market Open / Closed Status (NYSE/NASDAQ 23/5: Sun 9:00 PM - Fri 8:00 PM ET, Break 8:00-9:00 PM ET)
     function getEasterSunday(year) {
       const a = year % 19;
       const b = Math.floor(year / 100);
@@ -2786,13 +2786,36 @@ __DATA__
       const minute = parseInt(map.minute, 10);
       const weekday = map.weekday;
 
-      const isWeekday = !['Sat', 'Sun'].includes(weekday);
       const isHoliday = isUsMarketHoliday(year, month, day);
       const mins = hour * 60 + minute;
-      const isOpen = isWeekday && !isHoliday && mins >= 570 && mins < 960;
+      const isDailyBreak = !['Sat', 'Sun'].includes(weekday) && mins >= 1200 && mins < 1260;
+
+      let isOpen = false;
+      if (!isHoliday && weekday !== 'Sat') {
+        if (weekday === 'Sun') {
+          isOpen = mins >= 1260; // 9:00 PM - 11:59 PM ET
+        } else if (weekday === 'Fri') {
+          isOpen = mins < 1200; // 12:00 AM - 8:00 PM ET
+        } else {
+          isOpen = mins < 1200 || mins >= 1260; // Mon-Thu excluding 8:00-9:00 PM ET break
+        }
+      }
+
+      let session = '';
+      if (isOpen) {
+        if (mins >= 1260 || mins < 240) {
+          session = 'Overnight Session (9:00 PM – 4:00 AM ET)';
+        } else if (mins >= 240 && mins < 570) {
+          session = 'Early Session (4:00 AM – 9:30 AM ET)';
+        } else if (mins >= 570 && mins < 960) {
+          session = 'Core Session (9:30 AM – 4:00 PM ET)';
+        } else {
+          session = 'Late Session (4:00 PM – 8:00 PM ET)';
+        }
+      }
 
       const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} ET`;
-      return { isOpen, weekday, timeStr, isHoliday };
+      return { isOpen, weekday, timeStr, isHoliday, isDailyBreak, session };
     }
 
     function updateMarketStatus() {
@@ -2804,7 +2827,16 @@ __DATA__
       btn.classList.toggle('is-open', status.isOpen);
       btn.classList.toggle('is-closed', !status.isOpen);
       textEl.textContent = status.isOpen ? 'Market Open' : 'Market Closed';
-      const reason = status.isHoliday ? 'Market Holiday' : 'Regular hours: 9:30 AM – 4:00 PM ET, Mon–Fri';
+      let reason = '';
+      if (status.isOpen) {
+        reason = status.session;
+      } else if (status.isHoliday) {
+        reason = 'Market Holiday';
+      } else if (status.isDailyBreak) {
+        reason = 'Daily Maintenance Break (8:00 – 9:00 PM ET)';
+      } else {
+        reason = 'Weekend Closed (Fri 8:00 PM – Sun 9:00 PM ET)';
+      }
       btn.title = `${status.isOpen ? 'Market Open' : 'Market Closed'} (${status.weekday} ${status.timeStr}) • ${reason}`;
     }
 
