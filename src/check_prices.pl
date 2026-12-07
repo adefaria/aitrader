@@ -19,6 +19,7 @@ use Trader::DB qw(
     fetch_market_quote fetch_market_indices
     upsert_position record_nav record_run_log
 );
+use Trader::Notify qw(send_ntfy default_ntfy_url);
 
 eval {
     require Dotenv;
@@ -29,6 +30,7 @@ $| = 1;
 
 my $threshold     = $ENV{ALERT_THRESHOLD_PCT} // 2.0;
 my $dashboard_url = $ENV{DASHBOARD_URL}       // 'https://defaria.com/aitrader/';
+my $ntfy_url      = default_ntfy_url();
 my $db_path       = $ENV{DB_PATH}             // "$RealBin/../data/paper_ledger.db";
 my $benchmark     = $ENV{BENCHMARK_TICKER}    // 'SPY';
 my $trigger       = (-t STDIN) ? 'cli' : 'cron';
@@ -40,6 +42,7 @@ my $help          = 0;
 GetOptions(
     'threshold=f'  => \$threshold,
     'url=s'        => \$dashboard_url,
+    'ntfy-url=s'   => \$ntfy_url,
     'db=s'         => \$db_path,
     'trigger=s'    => \$trigger,
     'force'        => \$force,
@@ -83,12 +86,22 @@ sub is_market_hours_et {
     delete $ENV{TZ};
     tzset();
 
-    # Monday (1) through Friday (5)
-    return (0, $et_str) if $wday < 1 || $wday > 5;
+    # NYSE/NASDAQ 23/5 schedule (ET):
+    #   Sun: 21:00 - 23:59 ET
+    #   Mon-Thu: 00:00 - 20:00 ET and 21:00 - 23:59 ET (daily maintenance break 20:00 - 21:00 ET)
+    #   Fri: 00:00 - 20:00 ET
+    #   Sat: Closed
+    return (0, $et_str) if $wday == 6;
 
     my $mins_since_midnight = $hour * 60 + $min;
-    # Market open 09:30 ET (570 mins) through 16:15 ET (975 mins, allowing 4:00 PM closing run)
-    my $is_open = ($mins_since_midnight >= 570 && $mins_since_midnight <= 975) ? 1 : 0;
+    my $is_open = 0;
+    if ($wday == 0) {
+        $is_open = ($mins_since_midnight >= 21 * 60) ? 1 : 0;
+    } elsif ($wday >= 1 && $wday <= 4) {
+        $is_open = ($mins_since_midnight < 20 * 60 || $mins_since_midnight >= 21 * 60) ? 1 : 0;
+    } elsif ($wday == 5) {
+        $is_open = ($mins_since_midnight < 20 * 60) ? 1 : 0;
+    }
     return ($is_open, $et_str);
 }
 
@@ -116,7 +129,7 @@ log_print(sprintf("Alert Threshold: +/-%.2f%% | Dashboard: %s\n", $threshold, $d
 log_print("========================================================\n");
 
 if (!$in_hours && !$force && !$test_alert) {
-    print "[check_prices] Outside regular US trading hours (09:30–16:15 ET Mon–Fri). Use --force to override.\n";
+    print "[check_prices] Outside 23/5 US trading hours (Sun 21:00 ET – Fri 20:00 ET, daily break 20:00–21:00 ET). Use --force to override.\n";
     exit 0;
 }
 
@@ -387,10 +400,14 @@ sub dispatch_notification {
     );
 
     my @spoken_parts;
+    my @ntfy_lines;
+    my ($has_up, $has_down) = (0, 0);
     for my $a (@$alert_list) {
         my $color = ($a->{day_pct} >= 0) ? '#2ea043' : '#d93025';
         my $arrow_entity = ($a->{day_pct} >= 0) ? '&#9650;' : '&#9660;';
         my $dir_label = ($a->{day_pct} >= 0) ? 'UP' : 'DOWN';
+        $has_up   = 1 if $a->{day_pct} >= 0;
+        $has_down = 1 if $a->{day_pct} < 0;
         my $tag   = ($a->{asset_type} eq 'INDEX') ? 'Index' : 'Holding';
         my $lbl   = pango_escape($a->{label});
         my $rsn   = pango_escape($a->{trigger_reason});
@@ -398,6 +415,8 @@ sub dispatch_notification {
             "&#8226; <span foreground=\"%s\"><b>%s</b></span> <b>%s</b> (%s): <b>\$%.2f</b> &#8212; <span foreground=\"%s\"><b>%s %s</b></span>\n",
             $color, $arrow_entity, $lbl, $tag, $a->{price}, $color, $dir_label, $rsn
         );
+        push @ntfy_lines, sprintf("%s (%s): \$%.2f - %s %s",
+            $a->{label}, $tag, $a->{price}, $dir_label, $a->{trigger_reason});
 
         if (@spoken_parts < 4) {
             my $spoken_name = $SPOKEN_NAMES{$a->{label}} // $a->{label};
@@ -408,6 +427,11 @@ sub dispatch_notification {
         }
     }
     $dialog_text =~ s/\s+$//;
+
+    my $ntfy_body = join("\n", @ntfy_lines);
+    my $ntfy_tags = ($has_up && $has_down) ? 'chart_with_upwards_trend,chart_with_downwards_trend'
+                  : $has_down              ? 'chart_with_downwards_trend'
+                  :                          'chart_with_upwards_trend';
 
     my $more_spoken = ($n > 4) ? sprintf(", and %d more", $n - 4) : "";
     my $spoken_text = sprintf(
@@ -420,7 +444,24 @@ sub dispatch_notification {
         print "\n[DRY RUN] Would dispatch notification:\n";
         print "  Title:  $title\n";
         print "  Spoken: $spoken_text\n";
+        print "  Ntfy:   " . ($ntfy_url || '(disabled)') . "\n";
+        print "  Body:   $ntfy_body\n";
         return;
+    }
+
+    if ($ntfy_url) {
+        my ($ok, $err) = send_ntfy(
+            url     => $ntfy_url,
+            title   => $title,
+            message => $ntfy_body,
+            click   => $dashboard_url,
+            tags    => $ntfy_tags,
+        );
+        if ($ok) {
+            print "\n[check_prices] Dispatched ntfy push notification to $ntfy_url.\n";
+        } else {
+            warn "\n[check_prices] WARNING: Failed to dispatch ntfy notification ($err).\n";
+        }
     }
 
     my $q_title  = shell_quote($title);
@@ -475,7 +516,8 @@ check_prices.pl [options]
  Options:
    --threshold=PCT   Alert threshold percentage (default: 2.0)
    --url=URL         Dashboard URL opened when clicking dialog (default: https://defaria.com/aitrader/)
-   --force           Run even outside regular US market trading hours
+   --ntfy-url=URL    ntfy.sh topic URL for push notifications (default: NTFY_URL or https://ntfy.sh/defaria-aitrader-d78d1c0b4c2a)
+   --force           Run even outside 23/5 US market trading hours
    --test-alert      Force a test desktop dialog and voice alert
    --dry-run         Fetch prices without updating DB or sending alerts
    --db=PATH         Path to SQLite database (default: data/paper_ledger.db)

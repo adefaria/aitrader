@@ -11,10 +11,11 @@ use POSIX qw(strftime);
 use Sys::Hostname qw(hostname);
 use Mojo::UserAgent;
 use Trader::DB qw(get_dbh init_schema seed_initial_state fetch_market_price get_latest_nav get_positions get_proposed_trades get_git_commit record_run_log);
+use Trader::Notify qw(send_ntfy default_ntfy_url);
 
 eval {
     require Dotenv;
-    Dotenv->load if -f '.env';
+    Dotenv->load("$RealBin/../.env") if -f "$RealBin/../.env";
 };
 
 $| = 1;
@@ -149,6 +150,30 @@ if (!$dry_run) {
         total_nav        => $end_nav ? $end_nav->{total_nav} : undef,
     );
     $end_dbh->disconnect;
+
+    if (@$end_prop) {
+        my $ntfy_url = default_ntfy_url();
+        if ($ntfy_url) {
+            my $n_prop = scalar(@$end_prop);
+            my $title  = sprintf("AI Trader: %d Proposed Trade%s", $n_prop, ($n_prop == 1 ? '' : 's'));
+            my @lines  = map {
+                sprintf("%s %s: %.2f sh @ \$%.2f (score %s)",
+                    $_->{action}, $_->{ticker}, $_->{shares}, $_->{price}, $_->{catalyst_score} // '-')
+            } @$end_prop;
+            my ($ok, $err) = send_ntfy(
+                url     => $ntfy_url,
+                title   => $title,
+                message => join("\n", @lines),
+                click   => $ENV{DASHBOARD_URL} // 'https://defaria.com/aitrader/',
+                tags    => 'chart_with_upwards_trend',
+            );
+            if ($ok) {
+                print "[run_daily] Dispatched ntfy notification for $n_prop proposed trade(s).\n";
+            } else {
+                warn "[run_daily] WARNING: Failed to dispatch ntfy notification ($err).\n";
+            }
+        }
+    }
 }
 
 print "\n========================================================\n";
