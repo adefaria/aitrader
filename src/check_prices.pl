@@ -469,19 +469,38 @@ sub dispatch_notification {
     my $q_url    = shell_quote($dashboard_url);
     my $q_spoken = shell_quote($spoken_text);
 
-    # Shell snippet that pops up the Zenity dialog; clicking "Open AI Trader" (exit 0)
-    # opens the AI Trader web page in the user's browser, while "Dismiss" or closing exits cleanly.
+    # Shell snippet that replaces any existing AI Trader price alert Zenity dialog
+    # so only one price alert popup exists at any one time. Clicking "Open AI Trader"
+    # (exit 0) opens the AI Trader web page in the user's browser, while "Dismiss",
+    # closing, or being replaced by a newer alert exits cleanly without opening a tab.
     my $desktop_cmd =
         "export DISPLAY=:0 " .
         "XAUTHORITY=/home/andrew/.Xauthority " .
         "GSK_RENDERER=cairo " .
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; " .
         "if command -v zenity >/dev/null 2>&1; then " .
-        "  ( if zenity --info --title=$q_title --text=$q_text --ok-label='Open AI Trader' --extra-button='Dismiss' --width=520 >/dev/null 2>&1; then " .
+        "  pidfile=/tmp/aitrader-price-alert.pid; " .
+        "  if [ -f \"\$pidfile\" ]; then " .
+        "    old_pid=\$(cat \"\$pidfile\" 2>/dev/null); " .
+        "    case \"\$old_pid\" in ''|*[!0-9]*) ;; *) " .
+        "      if ps -p \"\$old_pid\" -o comm= 2>/dev/null | grep -q zenity; then " .
+        "        kill \"\$old_pid\" 2>/dev/null || true; " .
+        "      fi ;; " .
+        "    esac; " .
+        "    rm -f \"\$pidfile\"; " .
+        "  fi; " .
+        "  pkill -f 'zenity --info --title=AI Trader:.*Price Alert' 2>/dev/null || true; " .
+        "  ( zenity --info --title=$q_title --text=$q_text --ok-label='Open AI Trader' --extra-button='Dismiss' --width=520 >/dev/null 2>&1 & " .
+        "    zpid=\$!; " .
+        "    echo \"\$zpid\" > \"\$pidfile\"; " .
+        "    if wait \"\$zpid\"; then " .
+        "      [ \"\$(cat \"\$pidfile\" 2>/dev/null)\" = \"\$zpid\" ] && rm -f \"\$pidfile\"; " .
         "      xdg-open $q_url >/dev/null 2>&1 & " .
+        "    else " .
+        "      [ \"\$(cat \"\$pidfile\" 2>/dev/null)\" = \"\$zpid\" ] && rm -f \"\$pidfile\"; " .
         "    fi ) >/dev/null 2>&1 & " .
         "elif command -v notify-send >/dev/null 2>&1; then " .
-        "  notify-send -a 'AI Trader' -u critical -t 0 $q_title $q_spoken >/dev/null 2>&1; " .
+        "  notify-send -a 'AI Trader' -u critical -t 0 -r 918273 $q_title $q_spoken >/dev/null 2>&1; " .
         "fi; " .
         "if command -v speak >/dev/null 2>&1; then " .
         "  nohup speak -app 'AI Trader' $q_spoken >/dev/null 2>&1 & " .
