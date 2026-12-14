@@ -1053,9 +1053,9 @@ __DATA__
       border: 1px solid var(--border);
     }
     .btn-evaluate {
-      background: var(--accent-charcoal);
+      background: var(--accent-primary);
       color: #ffffff;
-      border-color: var(--accent-charcoal);
+      border-color: var(--accent-primary);
     }
     .btn-evaluate:hover { opacity: 0.9; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -1556,6 +1556,71 @@ __DATA__
 </head>
 <body>
 
+  <!-- Header with Actions & Themes -->
+  <div class="header">
+    <div class="brand-block">
+      <div class="header-title-box">
+        <img src="favicon.svg?v=20261116c" alt="Logo" class="header-logo">
+        <h1>AI Trader</h1>
+        <span class="tag-badge">Advisor Recommendations Mode (with Jon)</span>
+        <span class="tag-badge">Spec <code><%= substr($git_commit, 0, 7) %></code></span>
+      </div>
+      <div class="last-run" id="lastRun">
+        % if ($last_run) {
+          Last run: <a href="logs.php" class="last-run-link" title="View Hourly Monitor &amp; Evaluation Logs (<%= $last_run->{timestamp} %>)"><%= $last_run->{display} %></a> (<%= $last_run->{trigger_label} %>)<% if ($last_run->{short_summary}) { %> &middot; <%= $last_run->{short_summary} %><% } %>
+        % } else {
+          Last run: <a href="logs.php" class="last-run-link" title="View Hourly Monitor &amp; Evaluation Logs">never</a>
+        % }
+        <span id="lastRunRecsWrap" style="<%= (@$proposed_trades) ? '' : 'display:none;' %>">
+          &middot; <a href="#" class="last-run-link" onclick="openSavedRecommendationsModal(event)" title="View pending trade recommendations for review with Jon">Trade Recommendations</a>
+        </span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="btnMarketStatus" type="button" class="btn btn-market-status" title="US Stock Market (NYSE/NASDAQ 23/5): Sun 9:00 PM – Fri 8:00 PM ET (Break: 8:00–9:00 PM ET)" onclick="updateMarketStatus()">
+        <span class="market-dot"></span>
+        <span id="marketStatusText">Market Closed</span>
+      </button>
+      <button id="btnEvaluate" class="btn btn-evaluate" onclick="evaluateMarket()">
+        <span>⚡ Evaluate the Market</span>
+      </button>
+
+      <!-- App Switcher Dropdown -->
+      <div class="theme-dropdown">
+        <button id="btnAppSwitcher" class="btn btn-secondary" title="Switch Web Application" type="button" aria-haspopup="true" aria-expanded="false">
+          <span>📈 AI Trader ▾</span>
+        </button>
+        <div id="appMenu" class="theme-menu">
+          <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
+          <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
+          <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
+          <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
+        </div>
+      </div>
+
+      <!-- Theme Dropdown (Icon Only with Dropdown) -->
+      <div class="theme-dropdown">
+        <button id="btnThemeToggle" class="btn-theme icon-only" title="Theme Selection" type="button" aria-haspopup="true" aria-expanded="false">
+          <span id="themeIcon">💻</span>
+        </button>
+        <div id="themeMenu" class="theme-menu">
+          <button type="button" class="theme-menu-item" data-theme-val="light" onclick="selectThemeMode('light')">
+            <span>☀️</span> Light
+            <span class="check">✓</span>
+          </button>
+          <button type="button" class="theme-menu-item" data-theme-val="dark" onclick="selectThemeMode('dark')">
+            <span>🌙</span> Dark
+            <span class="check">✓</span>
+          </button>
+          <button type="button" class="theme-menu-item" data-theme-val="system" onclick="selectThemeMode('system')">
+            <span>💻</span> System
+            <span class="check">✓</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Top Market Indices Bar with Local Charts & MarketWatch Ticker Links -->
   <div class="indices-strip">
     % for my $idx (@$indices) {
@@ -1589,71 +1654,6 @@ __DATA__
         </div>
       </div>
     % }
-  </div>
-
-  <!-- Header with Actions & Themes -->
-  <div class="header">
-    <div class="brand-block">
-      <div class="header-title-box">
-        <img src="favicon.svg?v=20261116c" alt="Logo" class="header-logo">
-        <h1>AI Trader</h1>
-        <span class="tag-badge">Advisor Recommendations Mode (with Jon)</span>
-        <span class="tag-badge">Spec <code><%= substr($git_commit, 0, 7) %></code></span>
-      </div>
-      <div class="last-run" id="lastRun">
-        % if ($last_run) {
-          Last run: <a href="logs.php" class="last-run-link" title="View Hourly Monitor &amp; Evaluation Logs (<%= $last_run->{timestamp} %>)"><%= $last_run->{display} %></a> (<%= $last_run->{trigger_label} %>)<% if ($last_run->{short_summary}) { %> &middot; <%= $last_run->{short_summary} %><% } %>
-        % } else {
-          Last run: <a href="logs.php" class="last-run-link" title="View Hourly Monitor &amp; Evaluation Logs">never</a>
-        % }
-        <span id="lastRunRecsWrap" style="<%= (@$proposed_trades) ? '' : 'display:none;' %>">
-          &middot; <a href="#" class="last-run-link" onclick="openSavedRecommendationsModal(event)" title="View pending trade recommendations for review with Jon">Trade Recommendations</a>
-        </span>
-      </div>
-    </div>
-    <div class="header-actions">
-      <button id="btnMarketStatus" type="button" class="btn btn-market-status" title="US Stock Market (NYSE/NASDAQ 23/5): Sun 9:00 PM – Fri 8:00 PM ET (Break: 8:00–9:00 PM ET)" onclick="updateMarketStatus()">
-        <span class="market-dot"></span>
-        <span id="marketStatusText">Market Closed</span>
-      </button>
-      <button id="btnEvaluate" class="btn btn-evaluate" onclick="evaluateMarket()">
-        <span>⚡ Evaluate the Market</span>
-      </button>
-
-      <!-- App Switcher Dropdown -->
-      <div class="theme-dropdown">
-        <button id="btnAppSwitcher" class="btn" title="Switch Web Application" type="button" aria-haspopup="true" aria-expanded="false">
-          <span>📈 AI Trader ▾</span>
-        </button>
-        <div id="appMenu" class="theme-menu">
-          <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
-          <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
-          <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
-          <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
-        </div>
-      </div>
-
-      <!-- Theme Dropdown (Icon Only with Dropdown) -->
-      <div class="theme-dropdown">
-        <button id="btnThemeToggle" class="btn-theme icon-only" title="Theme Selection" type="button" aria-haspopup="true" aria-expanded="false">
-          <span id="themeIcon">💻</span>
-        </button>
-        <div id="themeMenu" class="theme-menu">
-          <button type="button" class="theme-menu-item" data-theme-val="light" onclick="selectThemeMode('light')">
-            <span>☀️</span> Light
-            <span class="check">✓</span>
-          </button>
-          <button type="button" class="theme-menu-item" data-theme-val="dark" onclick="selectThemeMode('dark')">
-            <span>🌙</span> Dark
-            <span class="check">✓</span>
-          </button>
-          <button type="button" class="theme-menu-item" data-theme-val="system" onclick="selectThemeMode('system')">
-            <span>💻</span> System
-            <span class="check">✓</span>
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- Primary NAV & Benchmark Cards -->
@@ -1980,7 +1980,7 @@ __DATA__
         }
       }
 
-      document.querySelectorAll('.theme-menu-item').forEach(item => {
+      document.querySelectorAll('#themeMenu .theme-menu-item').forEach(item => {
         if (item.getAttribute('data-theme-val') === mode) {
           item.classList.add('active');
         } else {
@@ -3185,6 +3185,18 @@ __DATA__
       <div class="subtitle">Automated Hourly Trading-Hours Price Monitor, ±2% Alerts &amp; Market Evaluation History</div>
     </div>
     <div class="header-actions">
+      <a href="./" class="btn btn-primary">← Control Panel</a>
+      <div class="theme-dropdown">
+        <button id="btnAppSwitcher" class="btn" title="Switch Web Application" type="button" aria-haspopup="true" aria-expanded="false">
+          <span>📈 AI Trader ▾</span>
+        </button>
+        <div id="appMenu" class="theme-menu">
+          <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
+          <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
+          <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
+          <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
+        </div>
+      </div>
       <div class="theme-dropdown">
         <button id="btnThemeToggle" class="btn-theme icon-only" title="Theme Selection" type="button">
           <span id="themeIcon">💻</span>
@@ -3201,9 +3213,6 @@ __DATA__
           </button>
         </div>
       </div>
-      <a href="./" class="btn btn-primary">← Control Panel</a>
-      <a href="/jobhunt/" class="btn">💼 JobHunt</a>
-      <a href="/reachout/" class="btn">✉️ Reachout</a>
     </div>
   </div>
 
@@ -3339,7 +3348,7 @@ __DATA__
       if (iconEl) {
         iconEl.textContent = (mode === 'system') ? '💻' : (mode === 'light' ? '☀️' : '🌙');
       }
-      document.querySelectorAll('.theme-menu-item').forEach(item => {
+      document.querySelectorAll('#themeMenu .theme-menu-item').forEach(item => {
         item.classList.toggle('active', item.getAttribute('data-theme-val') === mode);
       });
     }
@@ -3347,14 +3356,20 @@ __DATA__
       setThemeMode(mode, true);
       document.getElementById('themeMenu').classList.remove('active');
     }
+    document.getElementById('btnAppSwitcher')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('themeMenu').classList.remove('active');
+      document.getElementById('appMenu')?.classList.toggle('active');
+    });
     document.getElementById('btnThemeToggle').addEventListener('click', (e) => {
       e.stopPropagation();
+      document.getElementById('appMenu')?.classList.remove('active');
       document.getElementById('themeMenu').classList.toggle('active');
     });
     document.addEventListener('click', (e) => {
-      const dd = document.querySelector('.theme-dropdown');
-      if (dd && !dd.contains(e.target)) {
+      if (!e.target.closest('.theme-dropdown')) {
         document.getElementById('themeMenu').classList.remove('active');
+        document.getElementById('appMenu')?.classList.remove('active');
       }
     });
     const savedTheme = localStorage.getItem('ai_trader_theme') || 'system';
