@@ -1620,6 +1620,19 @@ __DATA__
         <span>⚡ Evaluate the Market</span>
       </button>
 
+      <!-- App Switcher Dropdown -->
+      <div class="theme-dropdown">
+        <button id="btnAppSwitcher" class="btn" title="Switch Web Application" type="button" aria-haspopup="true" aria-expanded="false">
+          <span>📈 AI Trader ▾</span>
+        </button>
+        <div id="appMenu" class="theme-menu">
+          <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
+          <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
+          <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
+          <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
+        </div>
+      </div>
+
       <!-- Theme Dropdown (Icon Only with Dropdown) -->
       <div class="theme-dropdown">
         <button id="btnThemeToggle" class="btn-theme icon-only" title="Theme Selection" type="button" aria-haspopup="true" aria-expanded="false">
@@ -1991,15 +2004,22 @@ __DATA__
       if (menu) menu.classList.remove('active');
     }
 
+    document.getElementById('btnAppSwitcher')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeThemeMenu();
+      document.getElementById('appMenu')?.classList.toggle('active');
+    });
+
     document.getElementById('btnThemeToggle').addEventListener('click', (e) => {
       e.stopPropagation();
+      document.getElementById('appMenu')?.classList.remove('active');
       toggleThemeMenu();
     });
 
     document.addEventListener('click', (e) => {
-      const dropdown = document.querySelector('.theme-dropdown');
-      if (dropdown && !dropdown.contains(e.target)) {
+      if (!e.target.closest('.theme-dropdown')) {
         closeThemeMenu();
+        document.getElementById('appMenu')?.classList.remove('active');
       }
     });
 
