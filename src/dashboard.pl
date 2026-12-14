@@ -1560,7 +1560,17 @@ __DATA__
   <div class="header">
     <div class="brand-block">
       <div class="header-title-box">
-        <img src="favicon.svg?v=20261116c" alt="Logo" class="header-logo">
+        <div class="theme-dropdown">
+          <button id="btnAppSwitcher" style="background:none;border:none;padding:0;cursor:pointer;display:flex;align-items:center;" title="Switch Web Application" type="button" aria-haspopup="true" aria-expanded="false">
+            <img src="favicon.svg?v=20261116c" alt="Logo" class="header-logo">
+          </button>
+          <div id="appMenu" class="theme-menu" style="left:0;right:auto;">
+            <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
+            <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
+            <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
+            <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
+          </div>
+        </div>
         <h1>AI Trader</h1>
         <span class="tag-badge">Advisor Recommendations Mode (with Jon)</span>
         <span class="tag-badge">Spec <code><%= substr($git_commit, 0, 7) %></code></span>
@@ -1584,19 +1594,6 @@ __DATA__
       <button id="btnEvaluate" class="btn btn-evaluate" onclick="evaluateMarket()">
         <span>⚡ Evaluate the Market</span>
       </button>
-
-      <!-- App Switcher Dropdown -->
-      <div class="theme-dropdown">
-        <button id="btnAppSwitcher" class="btn btn-secondary" title="Switch Web Application" type="button" aria-haspopup="true" aria-expanded="false">
-          <span>📈 AI Trader ▾</span>
-        </button>
-        <div id="appMenu" class="theme-menu">
-          <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
-          <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
-          <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
-          <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
-        </div>
-      </div>
 
       <!-- Theme Dropdown (Icon Only with Dropdown) -->
       <div class="theme-dropdown">
