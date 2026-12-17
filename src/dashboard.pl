@@ -1565,10 +1565,10 @@ __DATA__
             <img src="favicon.svg?v=20261116c" alt="Logo" class="header-logo">
           </button>
           <div id="appMenu" class="theme-menu" style="left:0;right:auto;">
-            <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
-            <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
             <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
             <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
+            <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
+            <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
           </div>
         </div>
         <h1>AI Trader</h1>
@@ -3188,10 +3188,10 @@ __DATA__
           <span>📈 AI Trader ▾</span>
         </button>
         <div id="appMenu" class="theme-menu">
-          <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
-          <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
           <a class="theme-menu-item active" href="/?url=/aitrader" target="_top" style="text-decoration:none;"><span>📈</span> AI Trader <span class="check">✓</span></a>
           <a class="theme-menu-item" href="/?url=/fdb" target="_top" title="Fuck data brokers!" style="text-decoration:none;"><span>🛡️</span> FDB</a>
+          <a class="theme-menu-item" href="/?url=/jobhunt" target="_top" style="text-decoration:none;"><span>💼</span> JobHunt</a>
+          <a class="theme-menu-item" href="/?url=/reachout" target="_top" style="text-decoration:none;"><span>✉️</span> Reachout</a>
         </div>
       </div>
       <div class="theme-dropdown">
