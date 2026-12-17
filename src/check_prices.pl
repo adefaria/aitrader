@@ -394,11 +394,8 @@ sub dispatch_notification {
     my $title = sprintf("AI Trader: %d Price Alert%s (+/-%.1f%%)",
         $n, ($n > 1 ? 's' : ''), $threshold);
 
-    my $dialog_text = sprintf(
-        "<b>%d market %s moved more than %.1f%%:</b>\n\n",
-        $n, ($n > 1 ? 'positions/indices' : 'position/index'), $threshold
-    );
-
+    my $time_hhmm = strftime("%H:%M", localtime);
+    my @new_dialog_lines;
     my @spoken_parts;
     my @ntfy_lines;
     my ($has_up, $has_down) = (0, 0);
@@ -411,9 +408,9 @@ sub dispatch_notification {
         my $tag   = ($a->{asset_type} eq 'INDEX') ? 'Index' : 'Holding';
         my $lbl   = pango_escape($a->{label});
         my $rsn   = pango_escape($a->{trigger_reason});
-        $dialog_text .= sprintf(
-            "&#8226; <span foreground=\"%s\"><b>%s</b></span> <b>%s</b> (%s): <b>\$%.2f</b> &#8212; <span foreground=\"%s\"><b>%s %s</b></span>\n",
-            $color, $arrow_entity, $lbl, $tag, $a->{price}, $color, $dir_label, $rsn
+        push @new_dialog_lines, sprintf(
+            "&#8226; <span foreground=\"#6e7681\">[%s]</span> <span foreground=\"%s\"><b>%s</b></span> <b>%s</b> (%s): <b>\$%.2f</b> &#8212; <span foreground=\"%s\"><b>%s %s</b></span>",
+            $time_hhmm, $color, $arrow_entity, $lbl, $tag, $a->{price}, $color, $dir_label, $rsn
         );
         push @ntfy_lines, sprintf("%s (%s): \$%.2f - %s %s",
             $a->{label}, $tag, $a->{price}, $dir_label, $a->{trigger_reason});
@@ -426,7 +423,6 @@ sub dispatch_notification {
                 $spoken_name, $dir, $pct_abs, $a->{price});
         }
     }
-    $dialog_text =~ s/\s+$//;
 
     my $ntfy_body = join("\n", @ntfy_lines);
     my $ntfy_tags = ($has_up && $has_down) ? 'chart_with_upwards_trend,chart_with_downwards_trend'
@@ -464,15 +460,17 @@ sub dispatch_notification {
         }
     }
 
-    my $q_title  = shell_quote($title);
-    my $q_text   = shell_quote($dialog_text);
-    my $q_url    = shell_quote($dashboard_url);
-    my $q_spoken = shell_quote($spoken_text);
+    my $q_title     = shell_quote($title);
+    my $q_new_lines = shell_quote(join("\n", @new_dialog_lines) . "\n");
+    my $q_thresh    = shell_quote(sprintf("%.1f", $threshold));
+    my $q_url       = shell_quote($dashboard_url);
+    my $q_spoken    = shell_quote($spoken_text);
 
-    # Shell snippet that replaces any existing AI Trader price alert Zenity dialog
-    # so only one price alert popup exists at any one time. Clicking "Open AI Trader"
-    # (exit 0) opens the AI Trader web page in the user's browser, while "Dismiss",
-    # closing, or being replaced by a newer alert exits cleanly without opening a tab.
+    # Shell snippet that maintains a single AI Trader price alert Zenity dialog.
+    # If a previous price alert dialog is still open (not yet dismissed by the user),
+    # new alerts are appended to the accumulated list and the single dialog is refreshed
+    # with all un-dismissed alerts. Once the user clicks "Open AI Trader", "Dismiss",
+    # or closes the window, both the pidfile and accumulated alert state are cleared.
     my $desktop_cmd =
         "export DISPLAY=:0 " .
         "XAUTHORITY=/home/andrew/.Xauthority " .
@@ -480,24 +478,42 @@ sub dispatch_notification {
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus; " .
         "if command -v zenity >/dev/null 2>&1; then " .
         "  pidfile=/tmp/aitrader-price-alert.pid; " .
+        "  statefile=/tmp/aitrader-price-alert-lines.txt; " .
+        "  is_open=0; " .
         "  if [ -f \"\$pidfile\" ]; then " .
         "    old_pid=\$(cat \"\$pidfile\" 2>/dev/null); " .
         "    case \"\$old_pid\" in ''|*[!0-9]*) ;; *) " .
         "      if ps -p \"\$old_pid\" -o comm= 2>/dev/null | grep -q zenity; then " .
+        "        is_open=1; " .
+        "        echo 'replacing' > \"\$pidfile\"; " .
         "        kill \"\$old_pid\" 2>/dev/null || true; " .
         "      fi ;; " .
         "    esac; " .
-        "    rm -f \"\$pidfile\"; " .
         "  fi; " .
-        "  pkill -f 'zenity --info --title=AI Trader:.*Price Alert' 2>/dev/null || true; " .
-        "  ( zenity --info --title=$q_title --text=$q_text --ok-label='Open AI Trader' --extra-button='Dismiss' --width=520 >/dev/null 2>&1 & " .
+        "  if [ \"\$is_open\" -eq 0 ]; then " .
+        "    : > \"\$statefile\"; " .
+        "    pkill -f '^zenity --info --title=AI Trader:.*Price Alert' 2>/dev/null || true; " .
+        "  fi; " .
+        "  printf '%s' $q_new_lines >> \"\$statefile\"; " .
+        "  total_alerts=\$(wc -l < \"\$statefile\" 2>/dev/null | tr -d ' '); " .
+        "  [ -z \"\$total_alerts\" ] && total_alerts=1; " .
+        "  if [ \"\$total_alerts\" -eq 1 ]; then " .
+        "    alert_word='Alert'; pos_word='position/index'; " .
+        "  else " .
+        "    alert_word='Alerts'; pos_word='positions/indices'; " .
+        "  fi; " .
+        "  thresh=$q_thresh; " .
+        "  full_title=\"AI Trader: \${total_alerts} Price \${alert_word} (+/-\${thresh}%)\"; " .
+        "  body_lines=\$(cat \"\$statefile\"); " .
+        "  full_text=\$(printf '<b>%s market %s moved more than %s%%:</b>\\n\\n%s' \"\$total_alerts\" \"\$pos_word\" \"\$thresh\" \"\$body_lines\"); " .
+        "  ( zenity --info --title=\"\$full_title\" --text=\"\$full_text\" --ok-label='Open AI Trader' --extra-button='Dismiss' --width=520 >/dev/null 2>&1 & " .
         "    zpid=\$!; " .
         "    echo \"\$zpid\" > \"\$pidfile\"; " .
         "    if wait \"\$zpid\"; then " .
-        "      [ \"\$(cat \"\$pidfile\" 2>/dev/null)\" = \"\$zpid\" ] && rm -f \"\$pidfile\"; " .
+        "      [ \"\$(cat \"\$pidfile\" 2>/dev/null)\" = \"\$zpid\" ] && rm -f \"\$pidfile\" \"\$statefile\"; " .
         "      xdg-open $q_url >/dev/null 2>&1 & " .
         "    else " .
-        "      [ \"\$(cat \"\$pidfile\" 2>/dev/null)\" = \"\$zpid\" ] && rm -f \"\$pidfile\"; " .
+        "      [ \"\$(cat \"\$pidfile\" 2>/dev/null)\" = \"\$zpid\" ] && rm -f \"\$pidfile\" \"\$statefile\"; " .
         "    fi ) >/dev/null 2>&1 & " .
         "elif command -v notify-send >/dev/null 2>&1; then " .
         "  notify-send -a 'AI Trader' -u critical -t 0 -r 918273 $q_title $q_spoken >/dev/null 2>&1; " .
